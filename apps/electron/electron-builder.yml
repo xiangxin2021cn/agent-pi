@@ -17,6 +17,11 @@ files:
   - dist/**/*
   - "!dist/renderer/src/**"
   - "!**/*.map"
+  # extraResources already ships these once; dist/resources copies were duplicates.
+  - "!dist/resources/installers/**"
+  - "!dist/resources/bin/win32-x64/**"
+  - "!dist/resources/bin/darwin-*/**"
+  - "!dist/resources/bin/linux-*/**"
   - package.json
   # Include bundled MCP servers (bridge + session) for Codex sessions
   - resources/bridge-mcp-server/**/*
@@ -124,6 +129,9 @@ mac:
       to: messaging-whatsapp-worker/worker.cjs
   # Exclude binaries for other platforms
   files:
+    # A positive entry prevents this matcher from implicitly including **/*.
+    # The shared files allowlist is collected in a separate matcher.
+    - package.json
     - "!**/resources/bin/win32-*/**"
     - "!**/resources/bin/linux-*/**"
   # Use predictable naming for macOS packages (applies to zip; dmg uses its own config below)
@@ -162,6 +170,9 @@ win:
   # Use predictable naming: Agent-Pi-x64.exe
   artifactName: "Agent-Pi-${arch}.${ext}"
   files:
+    # A positive entry prevents this matcher from implicitly including **/*.
+    # The shared files allowlist is collected in a separate matcher.
+    - package.json
     # Exclude binaries for other platforms
     - "!**/resources/bin/darwin-*/**"
     - "!**/resources/bin/linux-*/**"
@@ -172,6 +183,8 @@ win:
     # See: https://github.com/electron-userland/electron-builder/issues/8250
     - "!vendor/bun/**/*"
     - "!**/resources/bin/win32-x64/**"
+    - "!dist/resources/installers/**"
+    - "!dist/resources/bin/win32-x64/**"
   # Copy executables as extraResources to avoid EBUSY file locking (see comment above)
   extraResources:
     - from: node_modules/@anthropic-ai/claude-agent-sdk
@@ -219,5 +232,8 @@ linux:
       to: messaging-whatsapp-worker/worker.cjs
   # Exclude binaries for other platforms
   files:
+    # A positive entry prevents this matcher from implicitly including **/*.
+    # The shared files allowlist is collected in a separate matcher.
+    - package.json
     - "!**/resources/bin/darwin-*/**"
     - "!**/resources/bin/win32-*/**"

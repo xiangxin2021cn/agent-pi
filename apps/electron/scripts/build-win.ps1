@@ -14,7 +14,7 @@ $ElectronDir = Split-Path -Parent $ScriptDir
 $RootDir = Split-Path -Parent (Split-Path -Parent $ElectronDir)
 
 # Configuration
-$BunVersion = "bun-v1.3.9"  # Pinned version for reproducible builds
+$BunVersion = "bun-v1.3.11"  # Pinned version for reproducible builds
 $BunDownload = "bun-windows-x64-baseline"
 $BunExePath = "$ElectronDir\vendor\bun\bun.exe"
 $GitForWindowsVersion = "2.55.0"
@@ -46,9 +46,13 @@ function Add-BundledBunToPath {
 function Ensure-BundledBun {
     if (Test-Path $BunExePath) {
         Unblock-File -Path $BunExePath -ErrorAction SilentlyContinue
-        Add-BundledBunToPath
-        Write-Host "Using bundled Bun: $BunExePath" -ForegroundColor Green
-        return
+        $InstalledBunVersion = (& $BunExePath --version | Out-String).Trim()
+        if ($LASTEXITCODE -eq 0 -and $InstalledBunVersion -eq $BunVersion.Replace("bun-v", "")) {
+            Add-BundledBunToPath
+            Write-Host "Using bundled Bun $InstalledBunVersion ($BunExePath)" -ForegroundColor Green
+            return
+        }
+        Write-Host "Replacing bundled Bun $InstalledBunVersion with $BunVersion" -ForegroundColor Yellow
     }
 
     # Use baseline build - works on all x64 CPUs (no AVX2 requirement)

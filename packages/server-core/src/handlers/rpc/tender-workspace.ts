@@ -112,8 +112,8 @@ export function registerTenderWorkspaceHandlers(
       : undefined;
     return runTenderStage(request, {
       execution,
-      setBusinessContextStage: sessionManager
-        ? (sessionId, stageId) => sessionManager.setBusinessContextStage(sessionId, stageId)
+      setBusinessContextStage: sessionManager?.setBusinessContextStage
+        ? (sessionId, stageId) => sessionManager.setBusinessContextStage!(sessionId, stageId)
         : undefined,
       isSessionAlive: sessionManager
         ? (sessionId) => sessionManager.hasSession?.(sessionId)

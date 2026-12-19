@@ -361,6 +361,7 @@ export const ListSessionsSchema = z.object({
   sortBy: z.enum(['recent', 'name', 'status']).optional().describe('Sort order (default: recent)'),
   limit: z.number().optional().describe('Max sessions to return (default 20, max 100)'),
   offset: z.number().optional().describe('Skip first N results (for pagination)'),
+  archived: z.boolean().optional().describe('When true, list only archived sessions. Default lists active sessions only.'),
 });
 
 // Inter-session messaging
@@ -722,6 +723,7 @@ Do not treat get_session_info.status="todo" as failure. Follow parentAction: "wa
   list_sessions: `List sessions in the workspace. Returns total count + paginated results.
 
 Use filters (status, label, search) to narrow results instead of fetching everything. Default limit is 20 sessions.
+Archived sessions are omitted unless archived=true.
 Use get_session_info for full details on a specific session (list-then-detail pattern).`,
 
   send_agent_message: `Send a message to another session. The message is delivered with your session ID so the target can reply back.

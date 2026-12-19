@@ -3,6 +3,8 @@ import '../../../tests/setup/register-pi-model-resolver.ts'
 import {
   getDefaultModelsForConnection,
   getDefaultModelForConnection,
+  isPreferredCatalogMatch,
+  PI_PREFERRED_DEFAULTS,
   isCompatProvider,
   isAnthropicProvider,
   isPiProvider,
@@ -14,7 +16,7 @@ import {
   connectionUsesVisionBridge,
   DEFAULT_VISION_BRIDGE_MODEL,
 } from '../llm-connections'
-import { ANTHROPIC_MODELS, getModelDisplayName, getModelContextWindow, getModelShortName, isClaudeModel } from '../models'
+import { ANTHROPIC_MODELS, getModelDisplayName, getModelContextWindow, getModelShortName, isClaudeModel, normalizeDeprecatedModelId } from '../models'
 
 // ============================================================
 // getDefaultModelsForConnection
@@ -70,11 +72,53 @@ describe('getDefaultModelForConnection', () => {
     expect(modelIds).toContain(defaultModel)
   })
 
+  it('Pi anthropic keeps Opus 4.8 as default with Opus 5 ranked directly below it', () => {
+    const ids = getDefaultModelsForConnection('pi', 'anthropic').map(m => typeof m === 'string' ? m : m.id)
+    expect(ids[0]).toBe('pi/claude-opus-4-8')
+    expect(ids[1]).toBe('pi/claude-opus-5')
+    expect(getDefaultModelForConnection('pi', 'anthropic')).toBe('pi/claude-opus-4-8')
+  })
+
+  // Regression: the Pi catalogs still list the retired Opus 4.5 snapshot. Its
+  // deprecated ID normalizes to claude-opus-4-8 and used to inherit that rank,
+  // so the stable sort made it the default for anthropic and amazon-bedrock.
+  it('never ranks a deprecated catalog entry as the Pi default', () => {
+    for (const provider of ['anthropic', 'amazon-bedrock'] as const) {
+      const ids = getDefaultModelsForConnection('pi', provider).map(m => typeof m === 'string' ? m : m.id)
+      const defaultModel = getDefaultModelForConnection('pi', provider)
+      expect(defaultModel).toBe(ids[0]!)
+      expect(normalizeDeprecatedModelId(defaultModel)).toBe(defaultModel)
+      expect(defaultModel).toMatch(/claude-opus-4-8$/)
+      // Deprecated entries stay listed, but only after every preferred model
+      // (matched directly or via the Bedrock reverse mapping).
+      const preferred = PI_PREFERRED_DEFAULTS[provider]!
+      const isPreferred = (id: string) => {
+        const bare = id.slice('pi/'.length)
+        if (normalizeDeprecatedModelId(bare) !== bare) return false
+        return [bare, fromBedrockNativeId(bare)].some(candidate =>
+          preferred.some(p => isPreferredCatalogMatch(candidate, p)))
+      }
+      const firstDeprecatedIndex = ids.findIndex(id => normalizeDeprecatedModelId(id) !== id)
+      const lastPreferredIndex = ids.findLastIndex(isPreferred)
+      expect(firstDeprecatedIndex).toBeGreaterThan(-1)
+      expect(firstDeprecatedIndex).toBeGreaterThan(lastPreferredIndex)
+    }
+  })
+
   it('Pi openai default is in its own model list', () => {
     const defaultModel = getDefaultModelForConnection('pi', 'openai')
     const models = getDefaultModelsForConnection('pi', 'openai')
     const modelIds = models.map(m => typeof m === 'string' ? m : m.id)
     expect(modelIds).toContain(defaultModel)
+  })
+
+  it('Pi openai defaults to GPT-6.3 Astra; ChatGPT stays on GPT-6.2 Astra', () => {
+    const openaiIds = getDefaultModelsForConnection('pi', 'openai').map(m => typeof m === 'string' ? m : m.id)
+    expect(openaiIds[0]).toBe('pi/gpt-6.3-astra')
+    expect(getDefaultModelForConnection('pi', 'openai')).toBe('pi/gpt-6.3-astra')
+    const codexIds = getDefaultModelsForConnection('pi', 'openai-codex').map(m => typeof m === 'string' ? m : m.id)
+    expect(codexIds[0]).toBe('pi/gpt-6.2-astra')
+    expect(getDefaultModelForConnection('pi', 'openai-codex')).toBe('pi/gpt-6.2-astra')
   })
 
   it('Pi deepseek default is in its own model list', () => {
@@ -205,6 +249,17 @@ describe('deriveBedrockRegionPrefix', () => {
 
   it('returns us when undefined', () => {
     expect(deriveBedrockRegionPrefix(undefined)).toBe('us')
+  })
+})
+
+describe('preferred catalog matching', () => {
+  it('ranks date snapshots with the preferred model and leaves named variants unranked', () => {
+    expect(isPreferredCatalogMatch('gpt-5', 'gpt-5')).toBe(true)
+    expect(isPreferredCatalogMatch('gpt-5-2025-08-07', 'gpt-5')).toBe(true)
+    expect(isPreferredCatalogMatch('claude-haiku-4-5-20251001', 'claude-haiku-4-5')).toBe(true)
+    expect(isPreferredCatalogMatch('gpt-5-pro', 'gpt-5')).toBe(false)
+    expect(isPreferredCatalogMatch('gpt-5-mini', 'gpt-5')).toBe(false)
+    expect(isPreferredCatalogMatch('gpt-5.5', 'gpt-5')).toBe(false)
   })
 })
 
@@ -393,5 +448,56 @@ describe('vision bridge config', () => {
     expect(connectionUsesVisionBridge({ visionBridge: { enabled: true } } as never)).toBe(true)
     expect(connectionUsesVisionBridge({ visionBridge: { enabled: false } } as never)).toBe(false)
     expect(connectionUsesVisionBridge({} as never)).toBe(false)
+  })
+})
+
+
+// ============================================================
+// Claude Fable 5.1 registration (Claude Agent SDK path)
+// ============================================================
+
+describe('Claude Fable 5.1', () => {
+  it('is registered as an Anthropic model with the expected metadata', () => {
+    const fable = ANTHROPIC_MODELS.find(m => m.id === 'claude-fable-5-1')
+    expect(fable).toBeDefined()
+    expect(fable!.provider).toBe('anthropic')
+    expect(fable!.name).toBe('Fable 5.1')
+    expect(fable!.shortName).toBe('Fable')
+    expect(fable!.contextWindow).toBe(1_000_000)
+    expect(fable!.descriptionKey).toBe('model.fableDesc')
+  })
+
+  it('is listed before Fable 5 so the newest Fable wins shortName resolution', () => {
+    const ids = ANTHROPIC_MODELS.map(m => m.id)
+    expect(ids.indexOf('claude-fable-5-1')).toBeGreaterThanOrEqual(0)
+    expect(ids.indexOf('claude-fable-5-1')).toBeLessThan(ids.indexOf('claude-fable-5'))
+  })
+
+  it('resolves display/short name, context window, and Claude detection', () => {
+    expect(getModelDisplayName('claude-fable-5-1')).toBe('Fable 5.1')
+    expect(getModelShortName('claude-fable-5-1')).toBe('Fable')
+    expect(getModelContextWindow('claude-fable-5-1')).toBe(1_000_000)
+    expect(isClaudeModel('claude-fable-5-1')).toBe(true)
+  })
+
+  it('does NOT become the Anthropic default (Opus 4.8 stays default)', () => {
+    expect(getDefaultModelForConnection('anthropic')).toBe('claude-opus-4-8')
+  })
+
+  it('round-trips through the Bedrock inference-profile mapping', () => {
+    expect(toBedrockNativeId('claude-fable-5-1')).toBe('us.anthropic.claude-fable-5-1')
+    expect(toBedrockNativeId('claude-fable-5-1', 'eu')).toBe('eu.anthropic.claude-fable-5-1')
+    expect(fromBedrockNativeId('us.anthropic.claude-fable-5-1')).toBe('claude-fable-5-1')
+    expect(fromBedrockNativeId('eu.anthropic.claude-fable-5-1')).toBe('claude-fable-5-1')
+    expect(fromBedrockNativeId('global.anthropic.claude-fable-5-1')).toBe('claude-fable-5-1')
+    expect(fromBedrockNativeId('anthropic.claude-fable-5-1')).toBe('claude-fable-5-1')
+    // Bedrock-native id resolves to display metadata too
+    expect(getModelDisplayName('us.anthropic.claude-fable-5-1')).toBe('Fable 5.1')
+  })
+
+  it('the 5.1 and 5.0 ids never cross-map through the Bedrock tables', () => {
+    // Exact-key maps must not let the 'claude-fable-5' prefix swallow 5.1.
+    expect(fromBedrockNativeId('us.anthropic.claude-fable-5')).toBe('claude-fable-5')
+    expect(toBedrockNativeId('claude-fable-5')).toBe('us.anthropic.claude-fable-5')
   })
 })

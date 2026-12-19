@@ -9,6 +9,7 @@ export interface ListSessionsArgs {
   sortBy?: 'recent' | 'name' | 'status';
   limit?: number;
   offset?: number;
+  archived?: boolean;
 }
 
 export async function handleListSessions(
@@ -27,6 +28,7 @@ export async function handleListSessions(
       sortBy: args.sortBy,
       limit: args.limit,
       offset: args.offset,
+      archived: args.archived,
     });
     return successResponse(JSON.stringify(result, null, 2));
   } catch (error) {

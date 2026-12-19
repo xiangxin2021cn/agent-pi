@@ -10,7 +10,7 @@ import type { ThinkingLevel } from '../../thinking-levels.ts';
 
 /**
  * Map Craft's {@link ThinkingLevel} to Pi's `ThinkingLevel`.
- * Pi's ceiling is `xhigh`; Craft's `max` saturates there.
+ * Levels pass through to Pi, which clamps to each model's supported ceiling.
  */
 export const THINKING_TO_PI: Record<ThinkingLevel, PiThinkingLevel> = {
   off: 'off',
@@ -18,7 +18,7 @@ export const THINKING_TO_PI: Record<ThinkingLevel, PiThinkingLevel> = {
   medium: 'medium',
   high: 'high',
   xhigh: 'xhigh',
-  max: 'xhigh',
+  max: 'max',
 };
 
 /**

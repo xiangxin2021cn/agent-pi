@@ -1,4 +1,4 @@
-# Agent π / Agent Pi
+# Agent π / Agent Pi Classic
 
 <p align="center">
   <img src="docs/assets/agent-pi-logo.png" alt="AIPI Always π AI Studio" width="560" />
@@ -11,6 +11,12 @@
 Agent π 的目标不是做一个普通聊天壳，而是把智能体升级为真实项目作业里的 **超级工作台**：主会话按工作目录组织，分支智能体折叠到主会话下，正式成果落回项目工作目录，过程文件可在应用内预览、编辑、导出，长任务由 Goal Loop 做自我审查和纠偏。
 
 Agent Pi is not a thin chat wrapper. It is a project workbench: conversations are organized by working directory, spawned agents fold under the parent session, formal deliverables are written back to the project folder, files can be previewed/edited/exported inside the app, and Goal Loop reviews long tasks before accepting them as done.
+
+## Product Repositories / 产品仓库
+
+本仓库维护 Agent Pi Classic：Claude Agent SDK + Pi 双运行时与 Agent Pi 统一控制面。DeepSeek Harness 产品线在独立的 [agent-pi-dsh](https://github.com/xiangxin2021cn/agent-pi-dsh) 仓库维护和发布。两条产品线使用各自仓库的下载入口与版本记录。
+
+This repository maintains Agent Pi Classic, built on Claude Agent SDK and Pi with an Agent Pi control plane. The DeepSeek Harness product is maintained and released separately in [agent-pi-dsh](https://github.com/xiangxin2021cn/agent-pi-dsh).
 
 ## Dual Runtime, One Control Plane / 双运行时、统一控制面
 
@@ -51,19 +57,33 @@ This separation allows the same enterprise workflow to run on Anthropic models, 
 
 ## Latest Version / 最新版本
 
-**Classic 2.x current release: V2.6.6 (Claude Agent SDK + Pi — not DeepSeek Harness).**
+**Classic 2.x current release: V2.7.1 (Claude Agent SDK + Pi — not DeepSeek Harness).**
 
-**经典 2.x 当前发布版：V2.6.6（Claude Agent SDK + Pi，非 DSH / 非 3.x）。**
+**经典 2.x 当前发布版：V2.7.1（Claude Agent SDK + Pi，非 DSH / 非 3.x）。**
 
-This tag is a Classic 2.x maintenance update. GitHub’s Latest badge currently points at the separate 3.x DeepSeek Harness line. Download 2.6.6 from [v2.6.6](https://github.com/xiangxin2021cn/agent-pi/releases/tag/v2.6.6), not from `/releases/latest`.
+The current published Classic release is [v2.7.1](https://github.com/xiangxin2021cn/agent-pi/releases/tag/v2.7.1). [Latest release](https://github.com/xiangxin2021cn/agent-pi/releases/latest) points to this repository’s Classic distribution.
 
-本标签是非 DSH 架构的老版更新。GitHub Latest 徽章指向独立的 3.x DeepSeek Harness 产品线。请从 [v2.6.6](https://github.com/xiangxin2021cn/agent-pi/releases/tag/v2.6.6) 下载，不要从 Latest 下 DSH 包。
+当前公开发布的 Classic 稳定版为 [v2.7.1](https://github.com/xiangxin2021cn/agent-pi/releases/tag/v2.7.1)。本仓库的 [Latest 下载入口](https://github.com/xiangxin2021cn/agent-pi/releases/latest) 指向 Classic 安装包。
 
 GitHub Releases / 发布页:
 
 [https://github.com/xiangxin2021cn/agent-pi/releases](https://github.com/xiangxin2021cn/agent-pi/releases)
 
 ## Recent Changes / 最近三次变更
+
+### V2.7.1 Tender Hard Gates + Runtime Uplift / V2.7.1 投标硬门禁与运行时升级
+
+V2.7.1 is **not** DeepSeek Harness. After parse, BOQ reconciliation is a hard stage; planning cannot complete with missing packs or unregistered requirements, scoring criteria, and returnable responses. Packaged runtimes: Claude Agent SDK **0.3.353**; Pi **1.10.0**.
+
+V2.7.1 **不是** DSH / 3.x。解析后 BOQ 对账成为硬步骤；策划缺包或未登记要求/评分/回标时不能完成。打包运行时：Claude SDK **0.3.353**；Pi **1.10.0**。
+
+| Area / 模块 | English | 中文 |
+| --- | --- | --- |
+| Architecture | Classic Claude Agent SDK + Pi control plane. | 经典 Claude Agent SDK + Pi，非 DSH。 |
+| BOQ | Reconciliation is required before pricing. | 组价前必须完成对账。 |
+| Stage 4 | Missing packs block completion. | 缺包不能完成策划出稿。 |
+| Register | Requirements, criteria, and responses. | 可登记要求、评分、回标。 |
+| Runtimes | Claude SDK 0.3.353; Pi 1.10.0. | Claude 0.3.353；Pi 1.10.0。 |
 
 ### V2.6.6 Classic Runtime + Opus 4.6 / V2.6.6 经典运行时与 Opus 4.6
 
@@ -277,11 +297,11 @@ Installers are published from GitHub Releases after validation:
 
 安装包会在验证通过后发布到 GitHub Releases：
 
-[https://github.com/xiangxin2021cn/agent-pi/releases/tag/v2.6.6](https://github.com/xiangxin2021cn/agent-pi/releases/tag/v2.6.6)
+[https://github.com/xiangxin2021cn/agent-pi/releases/tag/v2.7.1](https://github.com/xiangxin2021cn/agent-pi/releases/tag/v2.7.1)
 
-`/releases/latest` is the 3.x DeepSeek Harness line. Classic 2.x installers live on the v2.6.6 tag.
+Use [Latest](https://github.com/xiangxin2021cn/agent-pi/releases/latest) for the current Classic release, or the versioned link above for reproducible downloads.
 
-`/releases/latest` 是 3.x DSH 产品线。经典 2.x 安装包在 v2.6.6 标签页。
+从 [Latest](https://github.com/xiangxin2021cn/agent-pi/releases/latest) 获取当前 Classic 发布版；需要固定版本时使用上方 v2.7.1 链接。
 
 Release assets / 发布资产:
 

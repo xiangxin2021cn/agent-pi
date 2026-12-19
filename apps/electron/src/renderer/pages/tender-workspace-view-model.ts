@@ -114,12 +114,23 @@ function rowsForTab(
       const item = record(value);
       return row(item, text(item.title), `Deliverable · ${text(item.format, 'format pending')}`);
     });
-    return [...requirements, ...deliverables];
+    const responses = array(workspace.responses).map((value) => {
+      const item = record(value);
+      return row(item, text(item.title), 'Returnable response');
+    });
+    return [...requirements, ...deliverables, ...responses];
   }
   const capability = TAB_DEFINITIONS.find((definition) => definition.id === tab)?.capability;
   const data = record(record(capability ? packs[capability] : undefined).data);
   if (tab === 'analysis') return mapRows(data.sections, (item) => text(item.title, text(item.kind)), 'id');
-  if (tab === 'evaluation') return mapRows(data.strategies, (item) => text(item.responseTheme, text(item.criterionId)), 'criterionId');
+  if (tab === 'evaluation') {
+    const criteria = array(workspace.criteria).map((value) => {
+      const item = record(value);
+      return row(item, text(item.title), `Criterion · ${text(item.method)}`);
+    });
+    const strategies = mapRows(data.strategies, (item) => text(item.responseTheme, text(item.criterionId)), 'criterionId');
+    return [...criteria, ...strategies];
+  }
   if (tab === 'boq') return mapRows(data.items, (item) => `${text(item.code)} ${text(item.description)}`.trim(), 'id');
   if (tab === 'pricing') return mapRows(data.itemBuildUps, (item) => `BOQ ${text(item.boqItemId)} · ${text(item.directCost)}`, 'boqItemId');
   if (tab === 'commitments') return mapRows(data.commitments, (item) => text(item.subject, text(item.category)), 'id');

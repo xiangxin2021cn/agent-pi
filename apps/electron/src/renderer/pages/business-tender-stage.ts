@@ -271,6 +271,9 @@ export function formatTenderMissingItem(item: string): string {
   if (item.startsWith('capability:')) {
     return i18n.t('businessProjects.missingCapability', { detail: item.slice('capability:'.length) })
   }
+  if (item === 'workspace:requirements-required') return i18n.t('businessProjects.missingWorkspaceRequirements')
+  if (item === 'workspace:criteria-required') return i18n.t('businessProjects.missingWorkspaceCriteria')
+  if (item === 'workspace:responses-required') return i18n.t('businessProjects.missingWorkspaceResponses')
   if (item.startsWith('output:')) {
     return i18n.t('businessProjects.missingOutput', { detail: item.slice('output:'.length) })
   }

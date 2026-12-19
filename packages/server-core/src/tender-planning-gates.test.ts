@@ -46,10 +46,11 @@ describe('tender planning gates', () => {
     expect(steps[0]?.status).toBe('complete');
     expect(steps[0]?.missingItems).toEqual([]);
     expect(steps[1]?.status).toBe('blocked');
-    expect(steps[1]?.missingItems).toContain('missing:programme-xml');
+    expect(steps[1]?.missingItems).toContain('missing:msp-xml');
+    expect(steps[1]?.missingItems).toContain('missing:p6-xml');
   });
 
-  test('4-B accepts MSP OR P6 plus any resource/cashflow artifact', () => {
+  test('4-B requires both MSP and P6 plus a resource/cashflow artifact', () => {
     root = mkdtempSync(join(tmpdir(), 'tender-planning-gates-'));
     const projectRoot = join(root, 'project');
     const projectDirectory = join(root, 'business');
@@ -59,11 +60,17 @@ describe('tender planning gates', () => {
     writeFileSync(join(planningDir, 'tender-programme.msp.xml'), '<Project xmlns="http://schemas.microsoft.com/project"></Project>\n');
     writeFileSync(join(planningDir, 'plant-histogram.html'), '<html></html>');
 
+    const missingP6 = evaluatePlanningSubsteps(projectRoot, projectDirectory, 'n3');
+    expect(missingP6[1]?.status).toBe('blocked');
+    expect(missingP6[1]?.missingItems).toContain('missing:p6-xml');
+
+    writeFileSync(join(planningDir, 'tender-programme.p6.xml'), '<APIBusinessObjects></APIBusinessObjects>\n');
     const steps = evaluatePlanningSubsteps(projectRoot, projectDirectory, 'n3');
     expect(steps[0]?.status).toBe('complete');
     expect(steps[1]?.status).toBe('complete');
     expect(steps[2]?.status).toBe('blocked');
-    expect(steps[2]?.missingItems).toContain('missing:submission-artifact');
+    expect(steps[2]?.missingItems).toContain('missing:work-plan-docx');
+    expect(steps[2]?.missingItems).toContain('missing:submission-audit-md');
   });
 
   test('stage gate lists all incomplete planning probes', () => {

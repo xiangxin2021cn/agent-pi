@@ -457,6 +457,7 @@ export interface SessionInfo {
   queueLength?: number;
   lastMessageAt?: number;
   spawnStatus?: SessionSpawnStatus;
+  isArchived?: boolean;
 }
 
 /** Runtime handoff state for a spawned session. */
@@ -489,6 +490,7 @@ export interface SessionListItem {
   labels: string[];
   status: string;
   createdAt: number;
+  isArchived?: boolean;
 }
 
 /** Options for list_sessions filtering and pagination. */
@@ -499,6 +501,8 @@ export interface ListSessionsOptions {
   sortBy?: 'recent' | 'name' | 'status';
   limit?: number;
   offset?: number;
+  /** When true, return only archived sessions. Default lists active sessions only. */
+  archived?: boolean;
 }
 
 /** Paginated result from list_sessions. */

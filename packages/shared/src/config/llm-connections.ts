@@ -706,21 +706,29 @@ export function getModelsForProviderType(providerType: LlmProviderType, piAuthPr
  * deprecated models like claude-3-5-haiku-20241022 can end up first.
  * This map ensures getDefaultModelForConnection() picks a modern, capable model.
  *
- * Format: bare model IDs (without pi/ prefix). Matched against pi/{id} or pi/{id}-*.
+ * Format: bare model IDs (without pi/ prefix). Exact ID or a date snapshot of that ID.
  */
+/** Exact ID, or a date snapshot of that ID. Variants like gpt-5-pro stay unranked. */
+export function isPreferredCatalogMatch(candidate: string, preferredId: string): boolean {
+  if (candidate === preferredId) return true;
+  if (!candidate.startsWith(`${preferredId}-`)) return false;
+  const suffix = candidate.slice(preferredId.length + 1);
+  return /^\d{8}$/.test(suffix) || /^\d{4}-\d{2}-\d{2}$/.test(suffix);
+}
+
 export const PI_PREFERRED_DEFAULTS: Record<string, string[]> = {
   // TODO(opus-4.6-sunset): drop 'claude-opus-4-6' from anthropic and amazon-bedrock
   // when Opus 4.6 is deprecated.
-  anthropic: ['claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6', 'claude-sonnet-5', 'claude-fable-5', 'claude-sonnet-4-6', 'claude-haiku-4-5'],
-  openai: ['gpt-5.5', 'gpt-5.2', 'gpt-5.1', 'gpt-5', 'o4-mini', 'o3', 'gpt-4o'],
-  'openai-codex': ['gpt-5.5', 'gpt-5.2', 'gpt-5.1', 'gpt-5', 'o4-mini', 'o3', 'gpt-4o'],
+  anthropic: ['claude-opus-4-8', 'claude-opus-5', 'claude-opus-4-7', 'claude-opus-4-6', 'claude-sonnet-5', 'claude-fable-5-1', 'claude-fable-5', 'claude-sonnet-4-6', 'claude-haiku-4-5'],
+  openai: ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6-astra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5.5', 'gpt-5.2', 'gpt-5.1', 'gpt-5', 'o4-mini', 'o3', 'gpt-4o'],
+  'openai-codex': ['gpt-6.2-astra', 'gpt-6-astra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5.5', 'gpt-5.2', 'gpt-5.1', 'gpt-5', 'o4-mini', 'o3', 'gpt-4o'],
   // Stable models first so the connection-setup test (which uses
   // getDefaultModelForConnection) lands on a reliable model.
   // gemini-3-pro-preview and gemini-3.1-pro-preview are intermittently
   // unresponsive on generateContent — verified against the live API in
   // April 2026 — and are deliberately excluded from defaults.
   google: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview'],
-  deepseek: ['deepseek-v4-pro', 'deepseek-v4-flash'],
+  deepseek: ['deepseek-v4-pro', 'deepseek-flash', 'deepseek-v4-flash'],
   'github-copilot': ['claude-sonnet-5', 'claude-sonnet-4-6', 'gpt-5', 'o4-mini', 'claude-haiku-4-5'],
   'amazon-bedrock': ['claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6', 'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-haiku-4-5'],
 };
@@ -734,23 +742,28 @@ export function getDefaultModelsForConnection(providerType: LlmProviderType, piA
     // comparison and reverse Bedrock ID mapping.
     const preferred = (piAuthProvider && PI_PREFERRED_DEFAULTS[piAuthProvider]) || [];
     if (preferred.length > 0) {
-      const findPreferredIndex = (id: string): number => {
+      // Rank of a catalog entry among the preferred defaults. Unranked entries
+      // sort after every preferred model, keeping the SDK's catalog order.
+      const UNRANKED = preferred.length
+      const matchIndex = (candidate: string): number =>
+        preferred.findIndex(p => isPreferredCatalogMatch(candidate, p))
+      const preferredRank = (id: string): number => {
         const bare = id.startsWith('pi/') ? id.slice(3) : id
-        // Try direct match first (works for non-Bedrock providers)
-        const direct = preferred.findIndex(p => bare === p || bare.startsWith(`${p}-`))
+        // Deprecated IDs normalize to their replacement for stored-config
+        // migration. Rank them explicitly as unranked: fromBedrockNativeId()
+        // below applies the same normalization, and letting a retired snapshot
+        // (e.g. claude-opus-4-5-20251101) inherit its replacement's rank made
+        // the stable sort pick it as the connection default.
+        if (normalizeDeprecatedModelId(bare) !== bare) return UNRANKED
+        // Direct match (non-Bedrock providers)
+        const direct = matchIndex(bare)
         if (direct >= 0) return direct
-        // For Bedrock: reverse-map native ID to bare, then match
+        // Bedrock: reverse-map the native inference-profile ID to bare, then match
         const reversed = fromBedrockNativeId(bare)
-        if (reversed !== bare) {
-          return preferred.findIndex(p => reversed === p || reversed.startsWith(`${p}-`))
-        }
-        return -1
+        const viaBedrock = reversed !== bare ? matchIndex(reversed) : -1
+        return viaBedrock >= 0 ? viaBedrock : UNRANKED
       }
-      models.sort((a, b) => {
-        const aPrio = findPreferredIndex(a.id) ?? preferred.length;
-        const bPrio = findPreferredIndex(b.id) ?? preferred.length;
-        return (aPrio >= 0 ? aPrio : preferred.length) - (bPrio >= 0 ? bPrio : preferred.length);
-      });
+      models.sort((a, b) => preferredRank(a.id) - preferredRank(b.id));
     }
     return models;
   }
@@ -858,6 +871,7 @@ export function isValidProviderAuthCombination(
 const BEDROCK_MODEL_MAP: Record<string, string> = {
   'claude-opus-4-8': 'us.anthropic.claude-opus-4-8',
   'claude-opus-4-7': 'us.anthropic.claude-opus-4-7',
+  'claude-fable-5-1': 'us.anthropic.claude-fable-5-1',
   'claude-fable-5': 'us.anthropic.claude-fable-5',
   'claude-sonnet-5': 'us.anthropic.claude-sonnet-5',
   'claude-sonnet-4-6': 'us.anthropic.claude-sonnet-4-6',
@@ -870,6 +884,7 @@ const BEDROCK_MODEL_MAP: Record<string, string> = {
   'anthropic.claude-opus-4-8': 'us.anthropic.claude-opus-4-8',
   'anthropic.claude-opus-4-7': 'us.anthropic.claude-opus-4-7',
   'anthropic.claude-opus-4-6-v1': 'us.anthropic.claude-opus-4-6-v1',
+  'anthropic.claude-fable-5-1': 'us.anthropic.claude-fable-5-1',
   'anthropic.claude-fable-5': 'us.anthropic.claude-fable-5',
   'anthropic.claude-sonnet-5': 'us.anthropic.claude-sonnet-5',
   'anthropic.claude-sonnet-4-6': 'us.anthropic.claude-sonnet-4-6',
@@ -882,6 +897,7 @@ const BEDROCK_MODEL_MAP: Record<string, string> = {
 const BEDROCK_REVERSE_MAP: Record<string, string> = {
   // US inference profiles
   'us.anthropic.claude-opus-4-8': 'claude-opus-4-8',
+  'us.anthropic.claude-fable-5-1': 'claude-fable-5-1',
   'us.anthropic.claude-fable-5': 'claude-fable-5',
   'us.anthropic.claude-opus-4-7': 'claude-opus-4-7',
   'us.anthropic.claude-opus-4-7-v1': 'claude-opus-4-7',
@@ -893,6 +909,7 @@ const BEDROCK_REVERSE_MAP: Record<string, string> = {
   'us.anthropic.claude-sonnet-4-5-20250929-v1:0': 'claude-sonnet-4-5-20250929',
   // EU inference profiles
   'eu.anthropic.claude-opus-4-8': 'claude-opus-4-8',
+  'eu.anthropic.claude-fable-5-1': 'claude-fable-5-1',
   'eu.anthropic.claude-fable-5': 'claude-fable-5',
   'eu.anthropic.claude-opus-4-7': 'claude-opus-4-7',
   'eu.anthropic.claude-opus-4-7-v1': 'claude-opus-4-7',
@@ -904,6 +921,7 @@ const BEDROCK_REVERSE_MAP: Record<string, string> = {
   'eu.anthropic.claude-sonnet-4-5-20250929-v1:0': 'claude-sonnet-4-5-20250929',
   // Global inference profiles
   'global.anthropic.claude-opus-4-8': 'claude-opus-4-8',
+  'global.anthropic.claude-fable-5-1': 'claude-fable-5-1',
   'global.anthropic.claude-fable-5': 'claude-fable-5',
   'global.anthropic.claude-opus-4-7': 'claude-opus-4-7',
   'global.anthropic.claude-opus-4-7-v1': 'claude-opus-4-7',
@@ -913,6 +931,7 @@ const BEDROCK_REVERSE_MAP: Record<string, string> = {
   'global.anthropic.claude-opus-4-6-v1': 'claude-opus-4-6',
   // Base IDs (no region prefix)
   'anthropic.claude-opus-4-8': 'claude-opus-4-8',
+  'anthropic.claude-fable-5-1': 'claude-fable-5-1',
   'anthropic.claude-fable-5': 'claude-fable-5',
   'anthropic.claude-opus-4-7': 'claude-opus-4-7',
   'anthropic.claude-opus-4-7-v1': 'claude-opus-4-7',

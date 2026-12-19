@@ -8,6 +8,7 @@ This file accumulates release notes for the next unreleased version. PRs that ad
 
 ## Bug Fixes
 
+<!-- Folded into 2.7.1.md: BOQ reconciliation hard stage; planning pack gates; requirements/criteria/responses registration; Claude SDK 0.3.353 + Pi 1.10.0; installer dedup; Pi cwd resume; archived session dispose -->
 <!-- Folded into 2.6.6.md: Opus 4.6 selectable again; Claude SDK 0.3.241 + Pi 0.84.2; Explore blockWithReason continue:true; Classic linux/mac after Windows Release -->
 <!-- Folded into 2.6.5.md: markdown preview loading; project characteristics after parse; evidence gate vs invention; Official Outputs session files; workbench UI i18n -->
 <!-- Folded into 2.6.4.md: Windows privateBytes spawn cap, capacity-error pending, full assistant markdown, idle transcript drop -->

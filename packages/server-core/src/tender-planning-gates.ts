@@ -194,7 +194,8 @@ function probeProgrammeResourcesCashflow(
   const labourOk = existsSync(join(directory, 'labour-histogram.html'));
   const sCurveOk = existsSync(join(directory, 'S-Curve_Cash_Flow_Chart.html'));
   const missing: string[] = [];
-  if (!mspOk && !p6Ok) missing.push('missing:programme-xml');
+  if (!mspOk) missing.push('missing:msp-xml');
+  if (!p6Ok) missing.push('missing:p6-xml');
   if (!plantOk && !labourOk && !sCurveOk) missing.push('missing:resource-or-cashflow-artifact');
   return missing;
 }
@@ -210,8 +211,10 @@ function probeSubmission(
   );
   const docxOk = existsSync(join(directory, 'Work_Plan_and_Proposed_Methodology.docx'));
   const auditOk = existsSync(join(directory, 'submission_audit.md'));
-  if (docxOk || auditOk) return [];
-  return ['missing:submission-artifact'];
+  const missing: string[] = [];
+  if (!docxOk) missing.push('missing:work-plan-docx');
+  if (!auditOk) missing.push('missing:submission-audit-md');
+  return missing;
 }
 
 function classifySubstepStatus(

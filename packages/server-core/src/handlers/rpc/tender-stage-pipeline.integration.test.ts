@@ -85,6 +85,12 @@ describe('tender stage pipeline RPC integration', () => {
         documentId: batch.documentId,
         sections: [section],
       })
+      mkdirSync(dirname(batch.markdownPath), { recursive: true })
+      writeFileSync(
+        batch.markdownPath,
+        `# ${batch.documentId}\n\n## 摘要\n\nEvidence-linked parse summary for ${batch.documentId}.\n`,
+        'utf8',
+      )
       mergedSections.push({ ...section, documentId: batch.documentId })
     }
 
@@ -103,6 +109,15 @@ describe('tender stage pipeline RPC integration', () => {
     expect(documentCompleted.status).toBe('complete')
     expect(documentCompleted.batchProgress.completedBatches).toBe(2)
     expect(documentCompleted.missingItems).toEqual([])
+
+    const reconStarted = await runStage(requestContext, {
+      action: 'start', workspaceRootPath, projectId: 'n3-tender', stageId: 'boq-reconciliation',
+    }) as any
+    expect(reconStarted.status).toBe('running')
+    const reconCompleted = await runStage(requestContext, {
+      action: 'complete', workspaceRootPath, projectId: 'n3-tender', stageId: 'boq-reconciliation',
+    }) as any
+    expect(reconCompleted.status).toBe('complete')
 
     const pricingStarted = await runStage(requestContext, {
       action: 'start', workspaceRootPath, projectId: 'n3-tender', stageId: 'boq-five-step-pricing',

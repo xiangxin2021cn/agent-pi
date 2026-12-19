@@ -79,7 +79,7 @@ function stageHasResumableWork(run?: TenderStageRunResultDto): boolean {
 /** Invalid-report banner must not invite a second retry while that batch is mid-flight. */
 function actionableInvalidBatches(
   progress: NonNullable<TenderStageRunResultDto['batchProgress']>,
-): NonNullable<TenderStageRunResultDto['batchProgress']>['invalidBatches'] {
+): NonNullable<NonNullable<TenderStageRunResultDto['batchProgress']>['invalidBatches']> {
   const invalid = progress.invalidBatches ?? []
   if (invalid.length === 0) return []
   const taskByBatchId = new Map(progress.tasks.map((task) => [task.batchId, task]))
@@ -97,7 +97,7 @@ function taskIsMidFlight(task: StageTask, liveProcessing?: boolean): boolean {
   if (liveProcessing === true) return true
   if (liveProcessing === false && task.status !== 'running') return false
   return task.status === 'running'
-    || (task.linkedIsProcessing === true && task.status !== 'complete')
+    || task.linkedIsProcessing === true
 }
 
 function formatElapsed(fromIso: string | undefined, nowMs: number): string | null {

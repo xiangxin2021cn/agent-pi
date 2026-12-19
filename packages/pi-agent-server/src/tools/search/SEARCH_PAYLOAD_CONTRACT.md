@@ -18,7 +18,7 @@ Required headers:
 - `Content-Type: application/json`
 
 Known-good body fields for search:
-- `model: "gpt-5.3-codex"`
+- `model: "gpt-6-astra"`
 - `store: false`
 - `stream: true`
 - `instructions: string`
@@ -36,5 +36,5 @@ The backend may reply with either JSON or SSE-like payloads depending on edge be
 If search starts failing again (HTTP or parse path):
 1. Verify this payload shape in tests (`providers/chatgpt.test.ts`).
 2. Compare against current upstream SDK behavior (`@earendil-works/pi-ai` codex responses provider).
-3. Confirm model remains codex-compatible (`gpt-5.x-codex` family).
+3. Confirm the selected model is supported by the ChatGPT backend (default: `gpt-6-astra`).
 4. Inspect error fingerprint in thrown error (`tool/model/stream/tool_choice/text.verbosity`) and parse metadata (`content-type`, compact response snippet).

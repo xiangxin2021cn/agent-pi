@@ -12,6 +12,18 @@ describe('capability stage guard', () => {
       .not.toThrow();
   });
 
+  test('document analysis cannot write boq reconciliation', () => {
+    expect(() => assertCapabilityWriteAllowed('tender-document-analysis', 'boq_reconciliation'))
+      .toThrow(/not allowed during stage "tender-document-analysis"/);
+  });
+
+  test('boq reconciliation stage only writes boq_reconciliation', () => {
+    expect(() => assertCapabilityWriteAllowed('boq-reconciliation', 'boq_reconciliation'))
+      .not.toThrow();
+    expect(() => assertCapabilityWriteAllowed('boq-reconciliation', 'document_analysis'))
+      .toThrow(/not allowed/);
+  });
+
   test('legacy planning alias maps to planning allowlist', () => {
     expect(allowedCapabilitiesForStage('planning')).toContain('execution_plan');
     expect(() => assertCapabilityWriteAllowed('planning', 'boq_five_step_pricing'))

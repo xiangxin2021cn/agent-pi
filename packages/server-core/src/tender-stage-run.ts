@@ -283,14 +283,19 @@ interface PersistedTenderStageState {
   migratedFromLegacy?: boolean;
 }
 
-// Soft stage gates: enter next stage when the prior stage has usable primary results.
-// Secondary packs stay best-effort and must not hard-block handoff.
+// Hard stage gates: the next stage cannot start until the prior stage's
+// required packs are ready. Secondary packs no longer silently unblock handoff.
 const STAGES: TenderStageDefinition[] = [
   { id: 'project-setup', requiredCapabilities: [], producedCapabilities: [] },
   {
     id: 'tender-document-analysis',
     requiredCapabilities: [],
-    producedCapabilities: ['document_analysis', 'boq_reconciliation'],
+    producedCapabilities: ['document_analysis'],
+  },
+  {
+    id: 'boq-reconciliation',
+    requiredCapabilities: ['document_analysis'],
+    producedCapabilities: ['boq_reconciliation'],
   },
   {
     // Hidden from the workbench UI; kept so leftover RPC/old sessions still resolve.
@@ -300,7 +305,7 @@ const STAGES: TenderStageDefinition[] = [
   },
   {
     id: 'boq-five-step-pricing',
-    requiredCapabilities: ['document_analysis'],
+    requiredCapabilities: ['document_analysis', 'boq_reconciliation'],
     producedCapabilities: ['boq_five_step_pricing', 'construction_resource_schedule', 'bidder_commitments'],
   },
   {
@@ -837,12 +842,12 @@ async function runTenderStageUnlocked(
     // Secondary packs remain best-effort and should not stall handoff.
     const primaryOutputs: TenderCapabilityId[] = stage.id === 'tender-document-analysis'
       ? ['document_analysis']
-      : stage.id === 'project-boundary-conditions'
-        ? ['project_boundary']
-        : stage.id === 'boq-five-step-pricing'
-          ? ['boq_five_step_pricing']
-          : stage.id === 'planning-and-submission'
-            ? ['execution_plan']
+      : stage.id === 'boq-reconciliation'
+        ? ['boq_reconciliation']
+        : stage.id === 'project-boundary-conditions'
+          ? ['project_boundary']
+          : stage.id === 'boq-five-step-pricing'
+            ? ['boq_five_step_pricing']
             : stage.producedCapabilities;
     completionMissingItems.push(...primaryOutputs
       .filter((capability) => !isCapabilitySatisfied(capability, capabilityIndexLive, paths, documentBatchManifest, boqBatchManifest))
@@ -920,6 +925,7 @@ async function runTenderStageUnlocked(
           project.projectId,
           deliverablesParentId,
         ),
+        ...workspaceRegistrationMissingItems(workspace),
       );
     }
   }
@@ -992,7 +998,9 @@ async function runTenderStageUnlocked(
       sourceFiles: sourceBoundary.files,
     });
   }
-  const waivedSet = new Set(userForcePass?.waivedItems ?? []);
+  const waivedSet = new Set(
+    (userForcePass?.waivedItems ?? []).filter((item) => !isNonWaivableTenderGate(item)),
+  );
   const autoRelaxBoundary = shouldAutoRelaxProjectBoundaryGate({
     requiredCapabilities: stage.requiredCapabilities,
     completedBatches: boqBatchManifest?.completedBatches ?? 0,
@@ -1261,6 +1269,21 @@ function isCapabilitySatisfied(
     return false;
   }
   return false;
+}
+
+function workspaceRegistrationMissingItems(workspace: TenderWorkspace): string[] {
+  const missing: string[] = [];
+  if (workspace.requirements.length === 0) missing.push('workspace:requirements-required');
+  if (workspace.criteria.length === 0) missing.push('workspace:criteria-required');
+  if (workspace.responses.length === 0) missing.push('workspace:responses-required');
+  return missing;
+}
+
+function isNonWaivableTenderGate(item: string): boolean {
+  return item === 'capability:boq_reconciliation'
+    || item === 'boq-batches:manifest-unavailable'
+    || item === 'boq-batches:no-items'
+    || item.startsWith('workspace:');
 }
 
 function capabilityPackPath(projectDirectory: string, capability: TenderCapabilityId): string {

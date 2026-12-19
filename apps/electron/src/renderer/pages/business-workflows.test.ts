@@ -15,6 +15,7 @@ describe('business workflows', () => {
     expect(stageIds).toEqual([
       'project-setup',
       'tender-document-analysis',
+      'boq-reconciliation',
       'boq-five-step-pricing',
       'planning-and-submission',
     ])
@@ -23,7 +24,13 @@ describe('business workflows', () => {
     expect(workflow.stages.find((stage) => stage.id === 'tender-document-analysis')?.labelKey)
       .toBe('businessProjects.stageTenderDocumentAnalysis')
     expect(workflow.stages.find((stage) => stage.id === 'tender-document-analysis')?.producesCapabilities)
-      .toEqual(['document_analysis', 'boq_reconciliation'])
+      .toEqual(['document_analysis'])
+    expect(workflow.stages.find((stage) => stage.id === 'boq-reconciliation')?.requiredCapabilities)
+      .toEqual(['document_analysis'])
+    expect(workflow.stages.find((stage) => stage.id === 'boq-reconciliation')?.producesCapabilities)
+      .toEqual(['boq_reconciliation'])
+    expect(workflow.stages.find((stage) => stage.id === 'boq-reconciliation')?.skillSlug)
+      .toBe('tender-boq-reconciliation')
     expect(workflow.stages.find((stage) => stage.id === 'tender-document-analysis')?.producesCapabilities)
       .not.toContain('evaluation_strategy')
     expect(workflow.stages.find((stage) => stage.id === 'tender-document-analysis')?.skillSlug)
@@ -36,7 +43,7 @@ describe('business workflows', () => {
     expect(workflow.stages.find((stage) => stage.id === 'project-setup')?.skillSlugs).toBeUndefined()
     expect(workflow.stages.find((stage) => stage.id === 'project-boundary-conditions')).toBeUndefined()
     expect(workflow.stages.find((stage) => stage.id === 'boq-five-step-pricing')?.requiredCapabilities)
-      .toEqual(['document_analysis'])
+      .toEqual(['document_analysis', 'boq_reconciliation'])
     expect(workflow.stages.find((stage) => stage.id === 'boq-five-step-pricing')?.prompt)
       .toContain('项目特征')
     expect(workflow.stages.find((stage) => stage.id === 'boq-five-step-pricing')?.producesCapabilities)

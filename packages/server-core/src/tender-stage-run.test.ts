@@ -74,6 +74,7 @@ describe('tender stage runner', () => {
 
     expect(result.status).toBe('blocked');
     expect(result.missingItems).toContain('capability:document_analysis');
+    expect(result.missingItems).toContain('capability:boq_reconciliation');
     expect(result.missingItems).not.toContain('capability:project_boundary');
     expect(result.missingItems).not.toContain('project-characteristics:evidence-gap');
   });
@@ -237,6 +238,57 @@ describe('tender stage runner', () => {
     expect(aliased.stageId).toBe('planning-and-submission');
     expect(completionBlocked.status).toBe('blocked');
     expect(completionBlocked.missingItems).toContain('output:execution_plan');
+    expect(completionBlocked.missingItems).toContain('output:schedule_resources');
+    expect(completionBlocked.missingItems).toContain('output:cost_cashflow');
+    expect(completionBlocked.missingItems).toContain('output:submission_documents');
+    expect(completionBlocked.missingItems).toContain('output:submission_audit');
+    expect(completionBlocked.missingItems).toContain('workspace:requirements-required');
+    expect(completionBlocked.missingItems).toContain('workspace:criteria-required');
+    expect(completionBlocked.missingItems).toContain('workspace:responses-required');
+  });
+
+  test('blocks BOQ pricing until reconciliation pack is ready', async () => {
+    const fixture = createFixture();
+    await runTenderStage({
+      action: 'preflight', workspaceRootPath: fixture.workspaceRoot,
+      projectId: 'n3-tender', stageId: 'project-setup',
+    });
+    const projectDirectory = join(fixture.projectRoot, '.agent-pi', 'business', 'tender', 'n3-tender');
+    mkdirSync(projectDirectory, { recursive: true });
+    writeFileSync(join(projectDirectory, 'capability-index.json'), JSON.stringify({
+      schemaVersion: 1,
+      projectId: 'n3-tender',
+      coreRevision: 2,
+      capabilities: [{
+        capability: 'document_analysis', enabled: true, required: true, revision: 1,
+        readiness: 'ready', issueCount: 0, stale: false, updatedAt: '2026-07-16T00:00:00.000Z',
+      }],
+    }));
+    writeCapabilityPack(projectDirectory, 'document_analysis', {
+      sections: [{
+        id: 's1', kind: 'project_information', title: 'Info', summary: 'Parsed.',
+        sourceRefs: [{ documentId: 'doc', page: 1 }], status: 'reviewed',
+      }],
+    });
+
+    const recon = await runTenderStage({
+      action: 'start', workspaceRootPath: fixture.workspaceRoot,
+      projectId: 'n3-tender', stageId: 'boq-reconciliation',
+    });
+    expect(recon.status).toBe('running');
+    const reconComplete = await runTenderStage({
+      action: 'complete', workspaceRootPath: fixture.workspaceRoot,
+      projectId: 'n3-tender', stageId: 'boq-reconciliation',
+    });
+    expect(reconComplete.status).toBe('blocked');
+    expect(reconComplete.missingItems).toContain('output:boq_reconciliation');
+
+    const pricing = await runTenderStage({
+      action: 'start', workspaceRootPath: fixture.workspaceRoot,
+      projectId: 'n3-tender', stageId: 'boq-five-step-pricing',
+    });
+    expect(pricing.status).toBe('blocked');
+    expect(pricing.missingItems).toContain('capability:boq_reconciliation');
   });
 
   test('creates one document-analysis batch per registered source and gates the stage merge', async () => {

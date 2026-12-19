@@ -85,7 +85,7 @@ describe('modelAcceptsNativeImageInput', () => {
       slug: 'ds', name: 'DeepSeek', providerType: 'pi', authType: 'api_key',
       piAuthProvider: 'deepseek', createdAt: 1,
     }
-    expect(modelAcceptsNativeImageInput(conn, 'pi/deepseek-v4-flash')).toBe(false)
+    expect(modelAcceptsNativeImageInput(conn, 'pi/deepseek-flash')).toBe(false)
   })
 
   it('returns true for Pi OpenAI', () => {

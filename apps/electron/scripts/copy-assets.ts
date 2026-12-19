@@ -11,11 +11,26 @@
  * Run: bun scripts/copy-assets.ts
  */
 
-import { cpSync, copyFileSync, mkdirSync, rmSync } from 'fs';
+import { cpSync, copyFileSync, existsSync, rmSync } from 'fs';
 import { join } from 'path';
 
 // Copy all resources (icons, themes, docs, permissions, tool-icons, etc.)
 cpSync('resources', 'dist/resources', { recursive: true });
+
+// Git installer and platform uv/mineru binaries are shipped once via
+// extraResources. Leaving the dist/resources copies in place doubled ~80 MB
+// of poorly compressible payload in the Windows installer.
+for (const duplicate of [
+  join('dist', 'resources', 'installers'),
+  join('dist', 'resources', 'bin', 'win32-x64'),
+  join('dist', 'resources', 'bin', 'darwin-arm64'),
+  join('dist', 'resources', 'bin', 'darwin-x64'),
+  join('dist', 'resources', 'bin', 'linux-x64'),
+]) {
+  if (existsSync(duplicate)) {
+    rmSync(duplicate, { recursive: true, force: true });
+  }
+}
 
 console.log('✓ Copied resources/ → dist/resources/');
 

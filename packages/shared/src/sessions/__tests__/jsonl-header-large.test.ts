@@ -77,6 +77,7 @@ describe('jsonl header loading', () => {
         workspaceRootPath: root,
         createdAt: 1,
         lastUsedAt: 2,
+        tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, contextTokens: 0, costUsd: 0 },
         messages: [
           { id: 'm1', type: 'user', content: 'hello', timestamp: 1 },
           { id: 'm2', type: 'assistant', content: 'world', timestamp: 2 },
@@ -101,7 +102,7 @@ describe('jsonl header loading', () => {
       const sessionDir = join(root, 'sessions', 'session-1');
       const sessionFile = join(sessionDir, 'session.jsonl');
       mkdirSync(sessionDir, { recursive: true });
-      const messages = Array.from({ length: 80 }, (_, i) => ({
+      const messages = Array.from<unknown, StoredSession['messages'][number]>({ length: 80 }, (_, i) => ({
         id: `m${i}`,
         type: i % 2 === 0 ? 'user' : 'assistant',
         content: `line ${i}`,
@@ -112,6 +113,7 @@ describe('jsonl header loading', () => {
         workspaceRootPath: root,
         createdAt: 1,
         lastUsedAt: 2,
+        tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, contextTokens: 0, costUsd: 0 },
         messages,
       };
 
@@ -130,7 +132,7 @@ describe('jsonl header loading', () => {
       const sessionDir = join(root, 'sessions', 'session-1');
       const sessionFile = join(sessionDir, 'session.jsonl');
       mkdirSync(sessionDir, { recursive: true });
-      const messages = Array.from({ length: 40 }, (_, i) => ({
+      const messages = Array.from<unknown, StoredSession['messages'][number]>({ length: 40 }, (_, i) => ({
         id: `m${i}`,
         type: i % 2 === 0 ? 'user' : 'assistant',
         content: `payload ${i} ${'x'.repeat(200)}`,
@@ -141,6 +143,7 @@ describe('jsonl header loading', () => {
         workspaceRootPath: root,
         createdAt: 1,
         lastUsedAt: 2,
+        tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, contextTokens: 0, costUsd: 0 },
         messages,
         hasUnread: true,
       };

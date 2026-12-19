@@ -169,7 +169,7 @@ async function parseSessionJsonlContentAsync(content: string, sessionFile: strin
   );
   const messages: StoredMessage[] = [];
   for (let i = 1; i < lines.length; i++) {
-    const expanded = expandSessionPath(lines[i], sessionDir);
+    const expanded = expandSessionPath(lines[i]!, sessionDir);
     try {
       messages.push(JSON.parse(expanded) as StoredMessage);
     } catch {

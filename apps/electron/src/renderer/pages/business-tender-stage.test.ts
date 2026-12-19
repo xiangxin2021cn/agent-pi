@@ -76,7 +76,7 @@ describe('business tender stage helpers', () => {
       'boq-five-step-pricing': stubRun({
         stageId: 'boq-five-step-pricing',
         batchProgress: {
-          batchType: 'boq_pricing',
+          batchType: 'boq_five_step_pricing',
           itemCount: 1,
           batchCount: 1,
           completedBatches: 0,

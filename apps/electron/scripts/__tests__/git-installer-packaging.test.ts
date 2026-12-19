@@ -51,4 +51,13 @@ describe('Windows Git installer packaging', () => {
       to: 'app/resources/bin/win32-x64',
     })
   })
+
+  it('does not pack a second copy of the Git installer or platform uv binaries', () => {
+    const builder = readFileSync(join(electronDir, 'electron-builder.yml'), 'utf8')
+    const copyAssets = readFileSync(join(electronDir, 'scripts', 'copy-assets.ts'), 'utf8')
+    expect(builder).toContain('!dist/resources/installers/**')
+    expect(builder).toContain('!dist/resources/bin/win32-x64/**')
+    expect(copyAssets).toContain("join('dist', 'resources', 'installers')")
+    expect(copyAssets).toContain("join('dist', 'resources', 'bin', 'win32-x64')")
+  })
 })

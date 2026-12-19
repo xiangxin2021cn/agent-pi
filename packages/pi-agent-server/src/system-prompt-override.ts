@@ -18,7 +18,7 @@ import type { AgentSession } from '@earendil-works/pi-coding-agent';
  * Remove once the SDK exposes a public per-turn system-prompt API.
  */
 export function applySystemPromptOverride(session: AgentSession, prompt: string): void {
-  session.agent.state.systemPrompt = prompt;
+  (session.agent.state as { systemPrompt: string }).systemPrompt = prompt;
   const mutable = session as unknown as {
     _baseSystemPrompt?: string;
     _rebuildSystemPrompt?: (toolNames: string[]) => string;

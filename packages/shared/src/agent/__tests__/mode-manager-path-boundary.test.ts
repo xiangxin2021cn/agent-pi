@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'bun:test';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { setPowerShellValidatorRoot } from '../powershell-validator.ts';
 import { shouldAllowToolInMode, extractBashWriteTarget } from '../../agent/mode-manager.ts';
 
 describe('mode-manager path containment for plans/data exceptions', () => {
@@ -12,6 +13,7 @@ describe('mode-manager path containment for plans/data exceptions', () => {
   let siblingData: string;
 
   beforeEach(() => {
+    setPowerShellValidatorRoot(join(import.meta.dir, '..'));
     base = mkdtempSync(join(tmpdir(), 'craft-mode-boundary-test-'));
     plansDir = join(base, 'plans');
     dataDir = join(base, 'data');

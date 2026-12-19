@@ -1019,6 +1019,8 @@ interface ManagedSession {
   stopRequested?: boolean
   lastMessageAt: number
   streamingText: string
+  /** Identity of the unfinished assistant text, used for retry discard boundaries. */
+  streamingTurnId?: string
   // Incremented each time a new message starts processing.
   // Used to detect if a follow-up message has superseded the current one (stale-request guard).
   processingGeneration: number
@@ -5882,6 +5884,7 @@ export class SessionManager implements ISessionManager {
             queueLength: session.messageQueue.length,
             lastMessageAt: session.lastMessageAt,
             spawnStatus: this.getSpawnStatus(targetId) ?? undefined,
+            isArchived: session.isArchived === true,
           }
         },
         getSpawnStatusFn: (sessionId?: string) => {
@@ -5904,7 +5907,13 @@ export class SessionManager implements ISessionManager {
 
           let sessions = this.getSessions(managed.workspace.id)
 
-          // Filter
+          // Filter. Default matches the session list: archived sessions stay out
+          // unless the caller asks for them explicitly.
+          if (options?.archived === true) {
+            sessions = sessions.filter(s => s.isArchived === true)
+          } else {
+            sessions = sessions.filter(s => s.isArchived !== true)
+          }
           if (options?.status) {
             sessions = sessions.filter(s => s.sessionStatus === options.status)
           }
@@ -5940,6 +5949,7 @@ export class SessionManager implements ISessionManager {
               labels: s.labels ?? [],
               status: s.sessionStatus ?? 'todo',
               createdAt: s.createdAt ?? 0,
+              isArchived: s.isArchived === true,
             })),
           }
         },
@@ -6165,11 +6175,15 @@ export class SessionManager implements ISessionManager {
   async archiveSession(sessionId: string): Promise<void> {
     const managed = this.sessions.get(sessionId)
     if (managed) {
+      if (managed.isArchived) return
       managed.isArchived = true
       managed.archivedAt = Date.now()
       // Persist in-memory state directly to avoid race with pending queue writes
       this.persistSession(managed)
       await this.flushSession(managed.id)
+      if (!managed.isProcessing && managed.messageQueue.length === 0) {
+        await this.disposeManagedAgentRuntime(managed, 'session archived')
+      }
       // Notify all windows for this workspace
       this.sendEvent({ type: 'session_archived', sessionId }, managed.workspace.id)
       this.emitUnreadSummaryChanged()
@@ -8488,6 +8502,7 @@ export class SessionManager implements ISessionManager {
     managed.lastMessageAt = Date.now()
     this.setProcessing(managed, true)
     managed.streamingText = ''
+    managed.streamingTurnId = undefined
     managed.processingGeneration++
     managed.toolRecoveryRuntime = createToolRecoveryRuntime()
     managed.toolRecoveryInputs.clear()
@@ -10036,6 +10051,7 @@ export class SessionManager implements ISessionManager {
     managed.lastMessageAt = Date.now()
     this.setProcessing(managed, true)
     managed.streamingText = ''
+    managed.streamingTurnId = undefined
     managed.processingGeneration++
     managed.turnStartFinalMessageId = this.getLastFinalAssistantMessageId(managed.messages)
     const myGeneration = managed.processingGeneration
@@ -10788,8 +10804,25 @@ export class SessionManager implements ISessionManager {
     switch (event.type) {
       case 'text_delta':
         managed.streamingText += event.text
+        managed.streamingTurnId = event.turnId
         // Queue delta for batched sending (performance: reduces IPC from 50+/sec to ~20/sec)
         this.queueDelta(sessionId, workspaceId, event.text, event.turnId)
+        break
+
+      case 'text_discard':
+        // Discard, NEVER flush, the failed attempt's batch before announcing
+        // backoff. Otherwise a delayed failed token can arrive after retry start.
+        this.discardDelta(sessionId, event.turnId)
+        if (managed.streamingTurnId === event.turnId) {
+          managed.streamingText = ''
+          managed.streamingTurnId = undefined
+        }
+        this.sendEvent({ ...event, sessionId }, workspaceId)
+        break
+
+      case 'retry':
+        // Retry progress is transient; do not persist it as transcript history.
+        this.sendEvent({ ...event, sessionId }, workspaceId)
         break
 
       case 'text_complete': {
@@ -10807,6 +10840,7 @@ export class SessionManager implements ISessionManager {
         }
         managed.messages.push(assistantMessage)
         managed.streamingText = ''
+        managed.streamingTurnId = undefined
 
         // Update lastMessageRole and lastFinalMessageId for badge/unread display (only for final messages)
         if (!event.isIntermediate) {
@@ -11548,6 +11582,15 @@ export class SessionManager implements ISessionManager {
       }, DELTA_BATCH_INTERVAL_MS)
       this.deltaFlushTimers.set(sessionId, timer)
     }
+  }
+
+  /** Remove a failed assistant's unsent batch without affecting another stream. */
+  private discardDelta(sessionId: string, turnId: string): void {
+    if (this.pendingDeltas.get(sessionId)?.turnId !== turnId) return
+    const timer = this.deltaFlushTimers.get(sessionId)
+    if (timer) clearTimeout(timer)
+    this.deltaFlushTimers.delete(sessionId)
+    this.pendingDeltas.delete(sessionId)
   }
 
   /**
